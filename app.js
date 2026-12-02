@@ -553,7 +553,11 @@ function measureRender(){const W=160,H=Math.max(2,Math.round(W*G.cs[1]/G.cs[0]))
   ys.sort((a,b)=>a-b);const q=p=>ys[Math.floor(p*(ys.length-1))];let m=0;for(const y of ys)m+=y;m/=ys.length;let v=0;for(const y of ys)v+=(y-m)*(y-m);
   return{q,med:q(.5),sd:Math.sqrt(v/ys.length),ch:C/n,dc:dc/n,hot:hot/n,R:R/(nw||1),G:Gg/(nw||1),B:B/(nw||1),nw}}
 const b2=x=>x;
+let autoUndo=null;
+function setAutoBtn(on){for(const id of['bAuto','bAutoV'])$(id).textContent=on?'Auto ✓':'Auto'}
 function auto(){if(!src){toast('Ouvre d\'abord une image');return}
+  if(autoUndo&&autoUndo.src===src){Object.assign(E.v,autoUndo.v);autoUndo=null;setAutoBtn(false);syncSliders();redraw();commit();toast('Correction auto retirée');return}
+  autoUndo={src,v:{...E.v}};
   const v=E.v,mix=E.mix;E.mix=0;for(const k of['exp','con','hi','sh','wh','bl','temp','tint','vib','sat','tex','cla','deh','sharp'])v[k]=0;
   const isV=src.kind==='vid';
   let m=measureRender();
@@ -570,7 +574,13 @@ function auto(){if(!src){toast('Ouvre d\'abord une image');return}
   v.vib=+clamp((.18-m.ch)*5,.1,isV?.45:.7).toFixed(2);v.sat=m.ch<.07?.1:0;
   v.cla=.2;v.tex=isV?.1:.15;v.sharp=isV?.15:.25;v.deh=isV?.12:(m.q(.01)>.06?.15:0);
   fixExp(isV?.43:.46);E.mix=mix;
-  syncSliders();redraw();commit();toast('Correction auto appliquée (analyse de l\'image)')}
+  const bad=!(m.nw>=0)||!isFinite(m.med)||m.med<.01||m.q(.995)<.02;
+  if(bad){Object.assign(v,autoUndo.v);autoUndo=null;toast('Analyse impossible sur cet appareil : image laissée telle quelle');syncSliders();redraw();return}
+  if(!isV&&!src.linear){// photo déjà développée (JPEG, iPhone…) : correction douce, sans accentuer le bruit
+    const lim={exp:[-.3,.5],con:[-.1,.15],hi:[-.3,0],sh:[0,.2],wh:[-.15,.2],bl:[-.25,0],vib:[0,.25],sat:[0,0],tex:[0,0],cla:[0,.05],deh:[0,0],sharp:[0,.08],temp:[0,0],tint:[0,0]};
+    for(const[k,[a,b]] of Object.entries(lim))v[k]=+clamp(v[k],a,b).toFixed(2);
+    if(faces.length){v.con=Math.min(v.con,.05);v.cla=0;v.sharp=0}}
+  setAutoBtn(true);syncSliders();redraw();commit();toast('Correction auto appliquée — touche encore « Auto ✓ » pour la retirer',4000)}
 function Y_hazy(d){let mn=0,n=0;for(let i=0;i<d.length;i+=32){mn+=Math.min(d[i],d[i+1],d[i+2])/255;n++}return mn/n>0.32}
 $('bAuto').onclick=auto;$('bAutoV').onclick=auto;
 
@@ -693,7 +703,7 @@ const isRawName=n=>/\.(nef|nrw|dng|arw|cr2|cr3|raf|rw2|orf|pef)$/i.test(n);
 function setPhotoTex(){if(!gl||!photo)return;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texOrig);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
   if(photo.linear)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,photo.w,photo.h,0,gl.RGBA,gl.HALF_FLOAT,photo.pix);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photo.canvas);
   mipmap(photo.linear);src={kind:'img',w:photo.linear?photo.w:photo.canvas.width,h:photo.linear?photo.h:photo.canvas.height,linear:photo.linear};origDim=[src.w,src.h,src.linear];applyBeauty()}
-function showPhoto(fresh){if(fresh){faces=[];faceKey=null;bMaskOk=false;setTimeout(()=>{if($('pBeauty').classList.contains('on')){detectFaces();fltThumbs()}},300)}setPhotoTex();if(fresh){E.port=src.h>src.w;syncAsp()}$('hint').style.display='none';Z.z=1;Z.x=Z.y=0;if(fresh){masks={};skyArr=subArr=null;MW=0;setTap(null);setBrush(null);detectSky(true)}else uploadMask();geomChanged();onNewSource();redraw()}
+function showPhoto(fresh){if(fresh){autoUndo=null;setAutoBtn(false);faces=[];faceKey=null;bMaskOk=false;setTimeout(()=>{if($('pBeauty').classList.contains('on')){detectFaces();fltThumbs()}},300)}setPhotoTex();if(fresh){E.port=src.h>src.w;syncAsp()}$('hint').style.display='none';Z.z=1;Z.x=Z.y=0;if(fresh){masks={};skyArr=subArr=null;MW=0;setTap(null);setBrush(null);detectSky(true)}else uploadMask();geomChanged();onNewSource();redraw()}
 async function openPhoto(file){
   const name=file.name.replace(/\.[^.]+$/,'');
   const keepGeo=()=>{E.prof=photo&&photo.linear?'std':'none';E.asp='orig';E.r90=0;E.v.ang=0;E.crop={x:0,y:0,w:1,h:1};E.port=false;syncSliders();syncAsp();syncProf()};
