@@ -1374,7 +1374,7 @@ let rz=0;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()
 
 bakeCurve();applyEToUI();renderLooks();updUndo();if(NAT&&NAT.listMedia)setMode('lib');
 /* version web (iPhone, navigateur) : pas de bibliothèque native, appli installable */
-if(!NAT){$('tLib').style.display='none';$('fPhoto').setAttribute('accept','image/*');clickTab('pBeauty');
+if(!NAT){$('tLib').style.display='none';{const sp=$('hint').querySelector('span');if(sp)sp.textContent='Touche « Ouvrir » pour choisir une photo';}$('fPhoto').setAttribute('accept','image/*');clickTab('pBeauty');
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
   let seen=false;try{seen=localStorage.getItem('sc_inst')==='1'}catch(e){}
