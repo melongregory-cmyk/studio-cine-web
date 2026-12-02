@@ -703,7 +703,7 @@ const isRawName=n=>/\.(nef|nrw|dng|arw|cr2|cr3|raf|rw2|orf|pef)$/i.test(n);
 function setPhotoTex(){if(!gl||!photo)return;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texOrig);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
   if(photo.linear)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,photo.w,photo.h,0,gl.RGBA,gl.HALF_FLOAT,photo.pix);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photo.canvas);
   mipmap(photo.linear);src={kind:'img',w:photo.linear?photo.w:photo.canvas.width,h:photo.linear?photo.h:photo.canvas.height,linear:photo.linear};origDim=[src.w,src.h,src.linear];applyBeauty()}
-function showPhoto(fresh){if(fresh){autoUndo=null;setAutoBtn(false);faces=[];faceKey=null;bMaskOk=false;setTimeout(()=>{if($('pBeauty').classList.contains('on')){detectFaces();fltThumbs()}},300)}setPhotoTex();if(fresh){E.port=src.h>src.w;syncAsp()}$('hint').style.display='none';Z.z=1;Z.x=Z.y=0;if(fresh){masks={};skyArr=subArr=null;MW=0;setTap(null);setBrush(null);detectSky(true)}else uploadMask();geomChanged();onNewSource();redraw()}
+function showPhoto(fresh){if(fresh){autoUndo=null;setAutoBtn(false);faces=[];faceKey=null;bMaskOk=false;setTimeout(()=>{fltThumbs();if($('pBeauty').classList.contains('on'))detectFaces()},300)}setPhotoTex();if(fresh){E.port=src.h>src.w;syncAsp()}$('hint').style.display='none';Z.z=1;Z.x=Z.y=0;if(fresh){masks={};skyArr=subArr=null;MW=0;setTap(null);setBrush(null);detectSky(true)}else uploadMask();geomChanged();onNewSource();redraw()}
 async function openPhoto(file){
   const name=file.name.replace(/\.[^.]+$/,'');
   const keepGeo=()=>{E.prof=photo&&photo.linear?'std':'none';E.asp='orig';E.r90=0;E.v.ang=0;E.crop={x:0,y:0,w:1,h:1};E.port=false;syncSliders();syncAsp();syncProf()};
@@ -987,15 +987,31 @@ function syncFlt(){document.querySelectorAll('.flt').forEach(b=>b.classList.togg
 {const box=$('fltChips');for(const[id,n] of[['none','Aucun'],...FLT]){const b=document.createElement('button');b.className='flt';b.dataset.f=id;b.innerHTML='<i></i>';b.append(n);
   b.onclick=()=>{if(id==='none'){if(E.flt)setFlt(null,0);return}setFlt(id,E.flt&&E.flt.id===id?E.flt.amt:.8)};box.append(b)}
   $('s_flt').oninput=()=>{if(E.flt)setFlt(E.flt.id,+$('s_flt').value)}}
-// vignettes des filtres : rendu réel de la photo avec chaque filtre
-let fltThumbT=0;function fltThumbs(){clearTimeout(fltThumbT);fltThumbT=setTimeout(()=>{if(!src||src.kind!=='img'||!$('pBeauty').classList.contains('on'))return;
-  const save={...E.v},flt=E.flt;const S=96;const W=S,H=Math.max(2,Math.round(S*G.cs[1]/G.cs[0]));
-  for(const b of document.querySelectorAll('.flt')){const f=FLT.find(x=>x[0]===b.dataset.f);for(const k of Object.keys(DEFV))if(!GEO.has(k))E.v[k]=(fltBase&&flt?fltBase:save)[k];
-    if(f)for(const[k,v] of Object.entries(f[2]))E.v[k]=clamp(E.v[k]+v*.8,-3,3);
-    const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),id=x.createImageData(W,H);
-    try{renderTiles(W,H,false,(tx,ty,tw,th,buf)=>{for(let y=0;y<th;y++)for(let i=0;i<tw*4;i++)id.data[((ty+y)*W+tx)*4+i]=buf[((th-1-y)*tw)*4+i]})}catch(e){}
-    x.putImageData(id,0,0);b.querySelector('i').style.backgroundImage="url('"+c.toDataURL('image/jpeg',.7)+"')"}
-  Object.assign(E.v,save);drawPreview()},250)}
+// vignettes des filtres : calculées sur une petite copie de la photo (sans passer par la carte graphique, fiable sur iPhone)
+function sampleScene(S){const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
+  let g=x.createLinearGradient(0,0,0,S*.62);g.addColorStop(0,'#5d86b8');g.addColorStop(.7,'#e9b48f');g.addColorStop(1,'#f3d3a6');x.fillStyle=g;x.fillRect(0,0,S,S);
+  x.fillStyle='#fff1c9';x.beginPath();x.arc(S*.72,S*.42,S*.09,0,7);x.fill();
+  x.fillStyle='#3f5e3a';x.beginPath();x.moveTo(0,S*.62);x.quadraticCurveTo(S*.35,S*.5,S,S*.64);x.lineTo(S,S);x.lineTo(0,S);x.fill();
+  x.fillStyle='#2b2320';x.beginPath();x.ellipse(S*.36,S*.6,S*.17,S*.2,0,0,7);x.fill();
+  x.fillStyle='#e7b596';x.beginPath();x.ellipse(S*.36,S*.66,S*.13,S*.16,0,0,7);x.fill();
+  x.fillStyle='#c9d6e3';x.beginPath();x.ellipse(S*.36,S*1.02,S*.26,S*.2,0,0,7);x.fill();return c}
+function cpuFilter(src,v,S){const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
+  const sw=src.width,sh=src.height,m=Math.min(sw,sh);x.drawImage(src,(sw-m)/2,(sh-m)/2,m,m,0,0,S,S);
+  const id=x.getImageData(0,0,S,S),d=id.data,ex=Math.pow(2,(v.exp||0)*.7),con=1+(v.con||0)*.9,sat=1+(v.sat||0)+(v.vib||0)*.6,t=v.temp||0,ti=v.tint||0,bl=v.bl||0,wh=v.wh||0,hi=v.hi||0,shd=v.sh||0,vg=v.vig||0,gr=v.grain||0,bloom=(v.bloom||0)+(v.hal||0)*.5;
+  for(let y=0;y<S;y++)for(let xx=0;xx<S;xx++){const k=(y*S+xx)*4;let r=d[k]/255,g=d[k+1]/255,b=d[k+2]/255;
+    r*=ex;g*=ex;b*=ex;r+=t*.07+ti*.03;b-=t*.07-ti*.03;g-=ti*.05;
+    let yl=.3*r+.59*g+.11*b;const lift=shd*.18*(1-yl)*(1-yl)+hi*.15*yl*yl+bloom*.08*yl;r+=lift;g+=lift;b+=lift;
+    r=(r-.5)*con+.5;g=(g-.5)*con+.5;b=(b-.5)*con+.5;yl=.3*r+.59*g+.11*b;r=yl+(r-yl)*sat;g=yl+(g-yl)*sat;b=yl+(b-yl)*sat;
+    if(bl>0){r=r*(1-bl*.18)+bl*.18;g=g*(1-bl*.18)+bl*.18;b=b*(1-bl*.18)+bl*.18}if(wh<0){r*=1+wh*.15;g*=1+wh*.15;b*=1+wh*.15}
+    const dx=xx/S-.5,dy=y/S-.5,vv=1-vg*.7*Math.max(0,Math.hypot(dx,dy)*1.6-.25);r*=vv;g*=vv;b*=vv;
+    if(gr){const n=(Math.random()-.5)*gr*.12;r+=n;g+=n;b+=n}
+    d[k]=clamp(r,0,1)*255;d[k+1]=clamp(g,0,1)*255;d[k+2]=clamp(b,0,1)*255}
+  x.putImageData(id,0,0);return c.toDataURL('image/jpeg',.75)}
+let fltThumbT=0;function fltThumbs(){clearTimeout(fltThumbT);fltThumbT=setTimeout(()=>{
+  const S=112,img=photo?(photo.linear?photo.preview:photo.canvas):sampleScene(S);if(!img)return;
+  for(const b of document.querySelectorAll('.flt')){const f=FLT.find(x=>x[0]===b.dataset.f),v={};if(f)for(const[k,val] of Object.entries(f[2]))v[k]=val*.8;
+    try{b.querySelector('i').style.backgroundImage="url('"+cpuFilter(img,v,S)+"')"}catch(e){}}},120)}
+fltThumbs();
 
 /* ================= mode vidéo simple : rushs → style → film ================= */
 let vSimple=load('sc_vsimple',true);
