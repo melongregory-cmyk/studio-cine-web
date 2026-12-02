@@ -693,7 +693,7 @@ const isRawName=n=>/\.(nef|nrw|dng|arw|cr2|cr3|raf|rw2|orf|pef)$/i.test(n);
 function setPhotoTex(){if(!gl||!photo)return;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texOrig);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
   if(photo.linear)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,photo.w,photo.h,0,gl.RGBA,gl.HALF_FLOAT,photo.pix);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,photo.canvas);
   mipmap(photo.linear);src={kind:'img',w:photo.linear?photo.w:photo.canvas.width,h:photo.linear?photo.h:photo.canvas.height,linear:photo.linear};origDim=[src.w,src.h,src.linear];applyBeauty()}
-function showPhoto(fresh){if(fresh){faces=[];faceKey=null;bMaskOk=false}setPhotoTex();if(fresh){E.port=src.h>src.w;syncAsp()}$('hint').style.display='none';Z.z=1;Z.x=Z.y=0;if(fresh){masks={};skyArr=subArr=null;MW=0;setTap(null);setBrush(null);detectSky(true)}else uploadMask();geomChanged();onNewSource();redraw()}
+function showPhoto(fresh){if(fresh){faces=[];faceKey=null;bMaskOk=false;setTimeout(()=>{if($('pBeauty').classList.contains('on')){detectFaces();fltThumbs()}},300)}setPhotoTex();if(fresh){E.port=src.h>src.w;syncAsp()}$('hint').style.display='none';Z.z=1;Z.x=Z.y=0;if(fresh){masks={};skyArr=subArr=null;MW=0;setTap(null);setBrush(null);detectSky(true)}else uploadMask();geomChanged();onNewSource();redraw()}
 async function openPhoto(file){
   const name=file.name.replace(/\.[^.]+$/,'');
   const keepGeo=()=>{E.prof=photo&&photo.linear?'std':'none';E.asp='orig';E.r90=0;E.v.ang=0;E.crop={x:0,y:0,w:1,h:1};E.port=false;syncSliders();syncAsp();syncProf()};
@@ -1373,6 +1373,8 @@ $('tLib').onclick=()=>setMode('lib');$('tPhoto').onclick=()=>setMode('photo');$(
 let rz=0;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(src){fitCanvas();redraw();placeCrop()}},120)});
 
 bakeCurve();applyEToUI();renderLooks();updUndo();if(NAT&&NAT.listMedia)setMode('lib');
+$('bLang').textContent=window.SC_LANG==='th'?'FR':'ไทย';
+$('bLang').onclick=()=>{try{localStorage.setItem('sc_lang',window.SC_LANG==='th'?'fr':'th')}catch(e){}location.reload()};
 /* version web (iPhone, navigateur) : pas de bibliothèque native, appli installable */
 if(!NAT){$('tLib').style.display='none';{const sp=$('hint').querySelector('span');if(sp)sp.textContent='Touche « Ouvrir » pour choisir une photo';}$('fPhoto').setAttribute('accept','image/*');clickTab('pBeauty');
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
