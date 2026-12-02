@@ -979,13 +979,14 @@ const FLT=[['natur','Naturel',{exp:.1,con:.08,vib:.15,cla:.05}],['glow','Glow',{
   ['gold','Golden hour',{temp:.35,tint:.05,vib:.25,con:.1,sh:.15,hal:.15,vig:.2}],['clean','Clean',{exp:.15,con:.12,hi:-.25,wh:.15,vib:.12,cla:.1,temp:-.04}],['paris','Paris',{exp:.1,con:-.08,sat:-.15,temp:.08,bl:.18,tint:.06,grain:.15}],
   ['vint','Vintage 70',{temp:.25,tint:-.05,sat:-.2,con:-.1,bl:.25,wh:-.15,grain:.35,vig:.3}],['teal','Ciné',{con:.2,temp:-.08,sat:-.1,sh:-.1,vig:.25,ws:.0}],['bnw','N&B chic',{sat:-1,con:.3,cla:.15,grain:.2,vig:.2}],
   ['pastel','Pastel',{exp:.2,con:-.3,sat:-.2,vib:.1,bl:.3,wh:-.1,tint:.05}],['sun','Bronzé',{temp:.18,vib:.3,con:.15,sh:.1,skinH:.15}],['night','Soirée',{exp:-.1,con:.25,temp:-.12,vib:.2,bloom:.3,vig:.35}]];
+for(const f of FLT)for(const k in f[2])if(k!=='sat'||f[2][k]>-1)f[2][k]=+(f[2][k]*1.4).toFixed(3);
 let fltBase=null;
 function setFlt(id,amt){const f=FLT.find(x=>x[0]===id);if(!fltBase||!E.flt)fltBase={...E.v};for(const k of Object.keys(DEFV))if(!GEO.has(k))E.v[k]=fltBase[k];
   if(f){for(const[k,v] of Object.entries(f[2]))E.v[k]=clamp((fltBase[k]||0)+v*amt,-3,3);E.flt={id,amt}}else{E.flt=null;fltBase=null}
   syncSliders();syncFlt();redraw();commit()}
 function syncFlt(){document.querySelectorAll('.flt').forEach(b=>b.classList.toggle('on',(E.flt?E.flt.id:'none')===b.dataset.f));$('fltRow').style.display=E.flt?'':'none';if(E.flt){$('s_flt').value=E.flt.amt;$('o_flt').textContent=Math.round(E.flt.amt*100)}}
 {const box=$('fltChips');for(const[id,n] of[['none','Aucun'],...FLT]){const b=document.createElement('button');b.className='flt';b.dataset.f=id;b.innerHTML='<i></i>';b.append(n);
-  b.onclick=()=>{if(id==='none'){if(E.flt)setFlt(null,0);return}setFlt(id,E.flt&&E.flt.id===id?E.flt.amt:.8)};box.append(b)}
+  b.onclick=()=>{if(id==='none'){if(E.flt)setFlt(null,0);return}setFlt(id,E.flt&&E.flt.id===id?E.flt.amt:.85)};box.append(b)}
   $('s_flt').oninput=()=>{if(E.flt)setFlt(E.flt.id,+$('s_flt').value)}}
 // vignettes des filtres : calculées sur une petite copie de la photo (sans passer par la carte graphique, fiable sur iPhone)
 function sampleScene(S){const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');
@@ -1007,9 +1008,10 @@ function cpuFilter(src,v,S){const c=document.createElement('canvas');c.width=c.h
     if(gr){const n=(Math.random()-.5)*gr*.12;r+=n;g+=n;b+=n}
     d[k]=clamp(r,0,1)*255;d[k+1]=clamp(g,0,1)*255;d[k+2]=clamp(b,0,1)*255}
   x.putImageData(id,0,0);return c.toDataURL('image/jpeg',.75)}
+const sampleImg=new Image();sampleImg.onload=()=>{if(!photo)fltThumbs()};sampleImg.src='sample.jpg';
 let fltThumbT=0;function fltThumbs(){clearTimeout(fltThumbT);fltThumbT=setTimeout(()=>{
-  const S=112,img=photo?(photo.linear?photo.preview:photo.canvas):sampleScene(S);if(!img)return;
-  for(const b of document.querySelectorAll('.flt')){const f=FLT.find(x=>x[0]===b.dataset.f),v={};if(f)for(const[k,val] of Object.entries(f[2]))v[k]=val*.8;
+  const S=112,img=photo?(photo.linear?photo.preview:photo.canvas):(sampleImg.complete&&sampleImg.naturalWidth?sampleImg:sampleScene(S));if(!img)return;
+  for(const b of document.querySelectorAll('.flt')){const f=FLT.find(x=>x[0]===b.dataset.f),v={};if(f)for(const[k,val] of Object.entries(f[2]))v[k]=val*1.15;
     try{b.querySelector('i').style.backgroundImage="url('"+cpuFilter(img,v,S)+"')"}catch(e){}}},120)}
 fltThumbs();
 
