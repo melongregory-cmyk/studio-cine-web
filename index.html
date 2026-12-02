@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Studio Ciné</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Studio Ciné">
+<meta name="theme-color" content="#0d0d0f">
+<style>
+/* VOICE: atelier d'étalonnage, sobre, nocturne
+   IDEA: la table d'étalonnage — l'image toujours en grand, les outils en panneau
+   PICTURE: l'image de l'utilisateur, zoomable
+   COLOUR: noir projection, gris pellicule, ambre de lampe
+   LAYOUT: portrait = image en haut ; paysage = image à gauche, outils à droite */
+:root{--bg:#0d0d0f;--panel:#17171b;--line:#2a2a31;--ink:#ecebe7;--mute:#8d8c93;--amber:#f2a93b}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+body{display:grid;height:100dvh;padding-top:env(safe-area-inset-top);grid-template-columns:minmax(0,1fr);grid-template-rows:auto 42dvh auto auto minmax(0,1fr);grid-template-areas:"hd" "st" "bar" "tabs" "panel"}
+@media (orientation:landscape) and (min-width:560px){
+  body{grid-template-columns:minmax(0,1fr) min(400px,44vw);grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"st hd" "st bar" "st tabs" "st panel";padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  #stage{height:100%!important}
+  #side-line{display:block}
+}
+header{grid-area:hd;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line)}
+h1{font-size:15px;margin:0;white-space:nowrap}h1 b{color:var(--amber)}
+.hx{display:flex;gap:4px;align-items:center}
+.ic{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;min-width:36px;height:34px;font:inherit;font-size:16px;padding:0 8px}
+.ic:disabled{opacity:.35}
+.seg{display:flex;background:var(--panel);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:var(--mute);font:inherit;font-weight:600;padding:5px 12px;border-radius:999px;min-height:30px;font-size:14px}
+.seg button.on{background:var(--amber);color:#1a1205}
+#stage{grid-area:st;position:relative;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;height:42dvh}
+#cv{display:block;max-width:100%;max-height:100%;width:auto;height:auto}
+#hint{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mute);text-align:center;padding:24px;gap:6px;pointer-events:none}
+#hint strong{color:var(--ink);font-size:17px}
+#hold{position:absolute;right:8px;bottom:8px;border:1px solid #fff4;background:#000a;color:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;min-height:34px;user-select:none;-webkit-user-select:none;touch-action:none}
+#zoomI{position:absolute;left:8px;bottom:8px;font-size:12px;color:#fff;background:#000a;border-radius:999px;padding:5px 10px;border:1px solid #fff3;font:inherit;font-size:12px;min-height:30px}
+#info{position:absolute;left:8px;top:6px;font-size:12px;color:#fffd;background:#000a;padding:4px 10px;border-radius:8px;max-width:52%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:3;cursor:pointer}#info:not(:empty)::after{content:'  ⓘ';color:var(--amber)}
+#details{position:absolute;left:8px;top:36px;right:8px;display:none;flex-direction:column;gap:5px;background:#0d0d10f2;border:1px solid #333;border-radius:12px;padding:10px 12px;z-index:6;font-size:13px;max-height:calc(100% - 46px);overflow:auto}
+#details.on{display:flex}#details div{display:flex;gap:10px}#details b{flex:0 0 92px;color:var(--mute);font-weight:500}#details span{flex:1;word-break:break-word}
+#info:empty{display:none}
+#histo{position:absolute;right:8px;top:40px;width:128px;height:56px;background:#0009;border-radius:6px;pointer-events:none;display:none}
+#histo.on{display:block}
+#crop{position:absolute;display:none;box-shadow:0 0 0 9999px rgba(0,0,0,.6);border:1.5px solid #fff;touch-action:none;cursor:move;z-index:2}
+#crop .g{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 33.2%,#ffffff55 33.3%,transparent 33.5%,transparent 66.5%,#ffffff55 66.6%,transparent 66.8%),linear-gradient(180deg,transparent 33.2%,#ffffff55 33.3%,transparent 33.5%,transparent 66.5%,#ffffff55 66.6%,transparent 66.8%)}
+#crop b{position:absolute;width:34px;height:34px;border:4px solid var(--amber);touch-action:none}
+#crop u{position:absolute;background:var(--amber);border-radius:3px;touch-action:none}#crop u[data-h=t],#crop u[data-h=b]{left:50%;width:36px;height:5px;margin-left:-18px}#crop u[data-h=t]{top:-3px}#crop u[data-h=b]{bottom:-3px}
+#crop u[data-h=l],#crop u[data-h=r]{top:50%;height:36px;width:5px;margin-top:-18px}#crop u[data-h=l]{left:-3px}#crop u[data-h=r]{right:-3px}
+#crop u::before{content:"";position:absolute;inset:-18px}
+#cropLbl{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);background:#000a;color:#fff;font-size:11.5px;padding:2px 8px;border-radius:6px;white-space:nowrap;pointer-events:none}
+#crop b[data-h=tl]{left:-6px;top:-6px;border-right:0;border-bottom:0}#crop b[data-h=tr]{right:-6px;top:-6px;border-left:0;border-bottom:0}
+#crop b[data-h=bl]{left:-6px;bottom:-6px;border-right:0;border-top:0}#crop b[data-h=br]{right:-6px;bottom:-6px;border-left:0;border-top:0}
+#brushCur{position:absolute;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000a;pointer-events:none;display:none;z-index:3}
+#tapHint{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:var(--amber);color:#1a1205;font-weight:600;font-size:13px;padding:5px 12px;border-radius:999px;display:none;pointer-events:none;white-space:nowrap;z-index:3}
+#tapHint.on{display:block}
+#busy{position:absolute;inset:0;background:#000b;display:none;align-items:center;justify-content:center;color:var(--ink);font-weight:600;text-align:center;padding:20px}
+#busy.on{display:flex}
+.bar{grid-area:bar;display:flex;gap:6px;padding:7px 10px;border-bottom:1px solid var(--line)}
+.btn{flex:1 1 0;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:14px;font-weight:600;border-radius:10px;padding:7px 6px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.btn.main{background:var(--amber);color:#1a1205;border-color:var(--amber)}
+.btn input{display:none}
+.tabs{grid-area:tabs;display:flex;flex-wrap:wrap;gap:2px 0;padding:4px 6px 0;border-bottom:1px solid var(--line)}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:1 0 auto;border:0;background:none;color:var(--mute);font:inherit;font-size:13.5px;font-weight:600;padding:7px 8px 8px;border-bottom:2px solid transparent;min-height:38px}
+.tabs button.on{color:var(--ink);border-color:var(--amber)}
+#panel{grid-area:panel;overflow-y:auto;overscroll-behavior:contain;padding:10px 14px calc(env(safe-area-inset-bottom) + 24px)}
+.pane{display:none}.pane.on{display:block}
+#instHint{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);background:var(--amber);color:#1a1205;border-radius:14px;padding:12px 14px;z-index:60;display:flex;flex-direction:column;gap:4px;box-shadow:0 8px 30px #000a}
+#instHint button{align-self:flex-end;border:0;background:#1a1205;color:var(--amber);font:inherit;font-weight:700;border-radius:8px;padding:6px 16px;min-height:36px}
+#shareSheet{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:50}#shareSheet.on{display:flex}
+#shareSheet .ss{background:var(--panel);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 16px);display:flex;flex-direction:column;gap:10px}
+#shareSheet span{color:var(--mute);font-size:13px}
+#fltChips{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;margin-bottom:6px}
+.flt{border:0;background:none;color:var(--ink);font:inherit;font-size:12px;padding:0;text-align:center}
+.flt i{display:block;aspect-ratio:1;border-radius:10px;background:#222 center/cover;border:2px solid transparent;margin-bottom:3px}
+.flt.on i{border-color:var(--amber)}.flt.on{color:var(--amber);font-weight:600}
+#slBeauty h4{margin:12px 0 2px;font-size:12.5px;color:var(--mute);font-weight:600}
+#pSimple{display:none}body.video.vsimple #tabs{display:none}body.video.vsimple #panel>.pane{display:none!important}body.video.vsimple #pSimple{display:block}
+body.video.vsimple #bAutoV{display:none!important}
+.vs-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin:14px 0 8px}.vs-h:first-child{margin-top:2px}
+.vs-h span{width:22px;height:22px;border-radius:50%;background:var(--amber);color:#1a1205;font-size:13px;display:inline-flex;align-items:center;justify-content:center}
+.vs-sub{font-size:12.5px;color:var(--mute);margin:10px 0 4px;font-weight:600}
+#tl{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}#tl::-webkit-scrollbar{display:none}
+.tc{flex:0 0 auto;width:104px;border:0;padding:0;background:none;color:var(--ink);font:inherit;text-align:left}
+.tc .im{width:104px;height:62px;border-radius:8px;background:#1b1b20 center/cover;border:2px solid transparent;position:relative}
+.tc.on .im{border-color:var(--amber)}.tc .im em{position:absolute;right:4px;bottom:3px;font-style:normal;font-size:11px;background:#000b;border-radius:4px;padding:0 4px}
+.tc .im u{position:absolute;left:4px;top:3px;text-decoration:none;font-size:11px;background:#000b;border-radius:4px;padding:0 4px}
+.tc small{display:block;font-size:11px;color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc.add .im{display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--amber);border:2px dashed #444}
+#trim{display:none;background:var(--panel);border-radius:12px;padding:10px;margin-top:4px}#trim.on{display:block}
+#trimStrip{position:relative;height:54px;border-radius:6px;overflow:hidden;touch-action:none;background:#000}
+#trimImgs{display:flex;height:100%}#trimImgs div{flex:1;background:#222 center/cover}
+#trimSel{position:absolute;top:0;bottom:0;border:3px solid var(--amber);border-radius:6px;box-shadow:0 0 0 999px #000a}
+#trimSel i{position:absolute;top:-3px;bottom:-3px;width:18px;background:var(--amber);touch-action:none}#trimSel i::after{content:'';position:absolute;left:7px;top:35%;bottom:35%;width:3px;background:#1a1205;border-radius:2px}
+#trimSel i[data-h=a]{left:-3px;border-radius:6px 0 0 6px}#trimSel i[data-h=b]{right:-3px;border-radius:0 6px 6px 0}
+#trimHead{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none}
+#trimInfo{font-size:13px;margin:8px 0;color:var(--mute)}#trimInfo b{color:var(--ink)}
+#vsStyle{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#vsStyle button{border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:10px 6px;font:inherit;text-align:center}
+#vsStyle button b{display:block;font-size:14px}#vsStyle button small{display:block;font-size:11px;color:var(--mute);margin-top:3px}
+#vsStyle button.on{border-color:var(--amber);background:#2a2110}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px}
+.chips button{border:1px solid var(--line);background:var(--panel);color:var(--mute);font:inherit;font-size:13px;border-radius:999px;padding:5px 11px;min-height:32px}
+.chips button.on{color:#1a1205;background:var(--amber);border-color:var(--amber)}
+.chips button.act::after{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--amber);margin-left:6px;vertical-align:middle}.chips button.on.act::after{background:#1a1205}
+.chips .sw{width:26px;height:26px;padding:0;border-radius:50%;min-height:26px;border:2px solid transparent}
+.chips .sw.on{border-color:#fff;background:inherit}
+#looks{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -14px;padding:2px 14px 6px}
+.lk{flex:none;width:92px;scroll-snap-align:start;border:0;background:none;color:var(--ink);padding:0;font:inherit;text-align:left;position:relative}
+.lk canvas{display:block;width:92px;height:62px;border-radius:9px;background:#222;border:2px solid transparent}
+.lk.on canvas{border-color:var(--amber)}
+.lk span{display:block;font-size:12px;margin-top:3px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lk small{display:block;font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lk .del{position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:50%;border:0;background:#000b;color:#fff;font-size:13px;line-height:22px;padding:0}
+#sugg{font-size:13px;color:var(--mute);min-height:30px;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+#sugg button{border:0;background:#2a2213;color:var(--amber);border-radius:999px;padding:4px 10px;font:inherit;font-size:13px}
+.row{display:grid;grid-template-columns:100px minmax(0,1fr) 40px;align-items:center;gap:8px;min-height:38px}
+.row label{font-size:14px}
+.row output{font-size:12px;color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.row.big label{font-weight:700;color:var(--amber)}
+input[type=range]{width:100%;accent-color:var(--amber);height:28px;margin:0}
+.tg{display:flex;align-items:center;justify-content:space-between;min-height:42px;border-top:1px solid var(--line);font-size:14px;gap:10px}
+.tg input[type=checkbox]{width:22px;height:22px;accent-color:var(--amber)}
+.tg select,.sel{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
+.lnk{border:0;background:none;color:var(--amber);font:inherit;font-size:14px;font-weight:600;padding:8px 0}
+h3{font-size:12.5px;color:var(--mute);font-weight:600;margin:14px 0 4px}
+.wheels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.wh{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12.5px;color:var(--mute)}
+.wh canvas{width:112px;height:112px;touch-action:none}
+.wh input{width:112px}
+#curve{display:block;width:min(100%,300px);aspect-ratio:1;margin:0 auto;touch-action:none;background:#111;border-radius:10px}
+.clip{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.clip.on{border-color:var(--amber)}
+.clip .top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.clip .top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clip .top button,.clip .top select{background:#222;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 6px;font:inherit;font-size:13px;min-height:34px}
+.clip .rr{display:grid;grid-template-columns:40px minmax(0,1fr) 50px;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.empty{color:var(--mute);font-size:13px;padding:4px 0 8px}
+.box{display:none;background:var(--panel);border:1px solid var(--amber);border-radius:12px;padding:12px;margin:8px 0}
+.box.on{display:block}
+.box input[type=text]{width:100%;background:#0d0d0f;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;font-size:16px;margin:8px 0}
+.row3{display:flex;gap:6px;flex-wrap:wrap}
+.row3 .btn{flex:1 1 30%;font-size:13px;min-height:38px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);background:#222;border:1px solid var(--line);color:var(--ink);padding:10px 16px;border-radius:12px;font-size:14px;max-width:92vw;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+#toast.on{opacity:1}
+#prog{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;z-index:8;padding:24px;text-align:center}
+#prog.on{display:flex}
+#prog .pb{width:min(320px,80vw);height:6px;background:#333;border-radius:3px;overflow:hidden}
+#prog .pb i{display:block;height:100%;width:0;background:var(--amber)}
+#sheet{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:7}#sheet.on{display:flex}
+#sheet .sh{width:min(100%,520px);background:var(--panel);border-radius:16px 16px 0 0;padding:16px 14px calc(env(safe-area-inset-bottom) + 16px);display:flex;flex-direction:column;gap:8px}
+#sheet button{text-align:left;background:#0d0d0f;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:12px;font:inherit;min-height:52px}
+#sheet b{display:block}#sheet small{color:var(--mute);font-size:12.5px}
+.vo{display:none!important}body.video .vo{display:revert!important}body.video .po{display:none!important}
+body.video .bar.vo{display:flex!important}
+.pane.vo{display:none!important}body.video .pane.vo.on{display:block!important}
+#lib{position:fixed;left:0;right:0;bottom:0;top:calc(env(safe-area-inset-top) + 47px);overflow-y:auto;background:var(--bg);display:none;z-index:4;padding:0 10px calc(env(safe-area-inset-bottom) + 20px)}
+body.lib #lib{display:block}
+.libbar{position:sticky;top:0;background:var(--bg);padding:8px 0 2px;z-index:2}
+.libbar .chips{flex-wrap:nowrap;overflow-x:auto;margin:0 0 6px}.libbar .chips button{flex:none}
+#libGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:3px}
+#libGrid h4{grid-column:1/-1;margin:12px 2px 4px;font-size:13px;color:var(--mute);font-weight:600}
+#libAlb{display:flex;gap:8px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none}
+#libAlb::-webkit-scrollbar{display:none}
+.alb{flex:0 0 auto;width:78px;border:0;background:none;color:var(--ink);font:inherit;padding:0;text-align:left}
+.alb .c{width:78px;height:78px;border-radius:8px;background:#1b1b20 center/cover;border:2px solid transparent;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--mute)}
+.alb.on .c{border-color:var(--amber)}
+.alb .t{font-size:11.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alb .n{font-size:10.5px;color:var(--mute)}
+.li{position:relative;aspect-ratio:1;background:#1b1b20;border-radius:4px;overflow:hidden;border:0;padding:0;color:var(--ink);font:inherit}
+.li img{width:100%;height:100%;object-fit:cover;display:block}
+.li .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mute)}
+.li .bd{position:absolute;left:4px;bottom:4px;display:flex;gap:3px;font-size:10.5px}
+.li .bd span{background:#000b;border-radius:4px;padding:1px 4px}
+.li .bd .raw{color:var(--amber)}
+.li.sel{outline:3px solid var(--amber);outline-offset:-3px}
+.li.sel::after{content:'✓';position:absolute;right:5px;top:4px;background:var(--amber);color:#1a1205;border-radius:50%;width:20px;height:20px;font-size:13px;line-height:20px;text-align:center;font-weight:700}
+.li.rej img{opacity:.35}
+#libSelBar{display:none;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 0;position:sticky;top:84px;background:var(--bg);z-index:2}
+#libSelBar.on{display:flex}#libSelBar .pk{display:none}#libSelBar.pick .pk{display:inline-flex}#libSelBar.pick .npk{display:none}#libSelBar span{font-size:13px;color:var(--mute);width:100%}#libSelBar .btn{font-size:13px;min-height:36px}
+#rate{position:absolute;right:8px;top:4px;display:none;gap:0;background:#000a;border-radius:999px;padding:0 4px;z-index:3}body.video #rate{display:none!important}
+#rate.on{display:flex}#rate button{border:0;background:none;color:#fff8;font-size:15px;min-width:22px;min-height:30px;padding:0}#rate button.on{color:var(--amber)}#rate button[data-r=rej].on{color:#ff5a4f}
+#vid{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Studio <b>Ciné</b></h1>
+  <div class="hx">
+    <button class="ic" id="bUndo" title="Annuler" disabled>↶</button>
+    <button class="ic" id="bRedo" title="Rétablir" disabled>↷</button>
+    <div class="seg"><button id="tLib">Biblio</button><button id="tPhoto" class="on">Photo</button><button id="tVideo">Vidéo</button></div>
+  </div>
+</header>
+
+<div id="stage">
+  <canvas id="cv" width="16" height="9"></canvas>
+  <div id="hint"><strong>Ouvre une photo</strong><span>JPEG ou NEF du Z6III</span></div>
+  <div id="info"></div><div id="details"></div>
+  <canvas id="histo" width="256" height="112"></canvas>
+  <button id="zoomI">Ajusté</button>
+  <button id="hold">Avant</button>
+  <div id="crop"><i class="g"></i><b data-h="tl"></b><b data-h="tr"></b><b data-h="bl"></b><b data-h="br"></b><u data-h="t"></u><u data-h="b"></u><u data-h="l"></u><u data-h="r"></u><span id="cropLbl"></span></div>
+  <div id="tapHint"></div><div id="brushCur"></div>
+  <div id="busy">Développement du RAW…</div>
+</div>
+
+<div class="bar po">
+  <label class="btn main">Ouvrir<input id="fPhoto" type="file" accept="image/*,.nef,.NEF,.nrw,.dng,.jpg,.jpeg"></label>
+  <button class="btn" id="bAuto">Auto</button>
+  <button class="btn" id="bHisto">Histo.</button>
+  <button class="btn" id="bSavePhoto">Exporter</button>
+</div>
+<div class="bar vo">
+  <button class="btn main" id="bAddClips">+ Clips</button>
+  <button class="btn" id="bPlay">Lecture</button>
+  <button class="btn" id="bAutoV">Auto</button>
+  <button class="btn" id="bSaveVideo">Exporter</button>
+</div>
+
+<div class="tabs" id="tabs">
+  <button data-p="pBeauty" class="po">Beauté</button>
+  <button data-p="pLooks" class="on">Looks</button>
+  <button data-p="pClips" class="vo">Montage</button>
+  <button data-p="pLight">Lumière</button>
+  <button data-p="pColor">Couleur</button>
+  <button data-p="pGrade">Étalonnage</button>
+  <button data-p="pCurve">Courbes</button>
+  <button data-p="pFx">Effets</button>
+  <button data-p="pDetail">Détail</button>
+  <button data-p="pGeo">Géométrie</button>
+  <button data-p="pSky">Masques IA</button>
+</div>
+
+<div id="panel">
+  <div id="pSimple">
+    <div class="vs-h"><span>1</span>Tes rushs</div>
+    <div id="tl"></div>
+    <div id="trim">
+      <div id="trimStrip"><div id="trimImgs"></div><div id="trimSel"><i data-h="a"></i><i data-h="b"></i></div><div id="trimHead"></div></div>
+      <div id="trimInfo"></div>
+      <div class="row3"><button class="btn" id="tmLeft">◀ Avancer</button><button class="btn" id="tmRight">Reculer ▶</button><button class="btn" id="tmDel">Supprimer</button></div>
+    </div>
+    <div class="vs-h"><span>2</span>Le style</div>
+    <div id="vsStyle">
+      <button data-s="calm" class="on"><b>🎬 Cinématique</b><small>plans longs, fondus</small></button>
+      <button data-s="dyn"><b>⚡ Dynamique</b><small>coupes rapides, rampes</small></button>
+      <button data-s="reel"><b>📱 Reel 15 s</b><small>vertical, rythmé</small></button>
+    </div>
+    <div class="vs-sub">Format</div>
+    <div class="chips" id="vsFmt"><button data-f="orig" class="on">Original</button><button data-f="16:9">16:9 YouTube</button><button data-f="9:16">9:16 Reel · TikTok</button><button data-f="4:5">4:5 Instagram</button></div>
+    <div class="vs-sub">Durée</div>
+    <div class="chips" id="vsDur"><button data-d="15">15 s</button><button data-d="30" class="on">30 s</button><button data-d="60">1 min</button><button data-d="0">Selon les rushs</button></div>
+    <div class="vs-sub">Musique</div>
+    <div class="tg"><span id="vsMusic">Aucune : tu l'ajouteras sur Instagram/TikTok</span><button class="lnk" id="vsMusicBtn">Choisir</button></div>
+    <input type="text" id="vsTitle" class="sel" style="width:100%;margin:8px 0 2px;font-size:16px" placeholder="Titre au début (facultatif)">
+    <button class="btn main" id="vsGo" style="width:100%;min-height:52px;font-size:17px;margin-top:10px">✨ Créer mon film</button>
+    <div class="vs-h"><span>3</span>Regarde et exporte</div>
+    <div class="row3"><button class="btn" id="vsPlay" style="min-height:48px">▶ Voir le film</button><button class="btn main" id="vsExport" style="min-height:48px">Exporter</button></div>
+    <div class="empty" id="vsInfo" style="padding:6px 0"></div>
+    <button class="btn" id="vsAdv" style="width:100%;margin-top:14px">⚙ Réglages avancés (couleur, effets, courbes…)</button>
+  </div>
+  <div class="pane on" id="pLooks">
+    <div class="chips" id="lookCats"></div>
+    <div id="looks"></div>
+    <div class="row big"><label>Intensité</label><input type="range" id="s_mix" min="0" max="1" step="0.01" value="1"><output id="o_mix">100</output></div>
+    <div id="sugg"></div>
+    <h3>Assistant de style</h3>
+    <div class="row3"><input type="text" id="aText" class="sel" style="flex:1 1 60%;min-height:40px;font-size:16px" placeholder="ex. plus froid et dramatique, style Dune"><button class="btn main" id="aGo" style="flex:0 0 auto;padding:0 14px">Appliquer</button></div>
+    <div class="empty" id="aInfo">Décris l'ambiance en français : froid, chaud, dramatique, doux, lumineux, sombre, vintage, cinéma, nuit, brume, net, grain, noir et blanc, « style Matrix »…</div>
+    <h3>Créer et importer</h3>
+    <div class="row3">
+      <button class="btn" id="bMeasure">Mesurer un film</button>
+      <label class="btn">Importer .cube<input id="fCube" type="file" accept=".cube,.CUBE"></label>
+      <button class="btn" id="bPreset">Sauver mes réglages</button>
+    </div>
+    <div class="row3" style="margin-top:6px">
+      <button class="btn" id="bCopy">Copier les réglages</button>
+      <button class="btn" id="bPaste">Coller</button>
+    </div>
+    <h3 class="po">Série de photos</h3>
+    <div class="row3 po"><label class="btn">Traiter une série…<input id="fBatch" type="file" accept="image/*,.nef,.NEF,.dng,.jpg,.jpeg" multiple></label></div>
+    <div class="tg po"><span>Réglage Auto pour chaque photo</span><input type="checkbox" id="cBatchAuto"></div>
+    <div class="box" id="measure">
+      <strong>Mesurer un film</strong>
+      <div class="empty">Choisis 5 à 10 captures d'écran du film, sur des scènes variées. L'appli mesure leur colorimétrie.</div>
+      <input type="text" id="mName" placeholder="Nom (ex. Dune — désert)">
+      <div class="row3"><label class="btn main">Choisir les captures<input id="fRef" type="file" accept="image/*" multiple></label><button class="btn" id="mCancel">Annuler</button></div>
+    </div>
+    <div class="box" id="presetBox">
+      <strong>Enregistrer un préréglage</strong>
+      <div class="empty">Garde tous tes réglages actuels (look, lumière, couleur, étalonnage, effets) pour les réappliquer en un geste.</div>
+      <input type="text" id="pName" placeholder="Nom du préréglage">
+      <div class="row3"><button class="btn main" id="pSave">Enregistrer</button><button class="btn" id="pCancel">Annuler</button></div>
+    </div>
+  </div>
+
+  <div class="pane vo" id="pClips">
+    <button class="btn" id="vsBack" style="width:100%;margin-bottom:8px">← Revenir au mode simple</button>
+    <div class="automont">
+      <h3 style="margin-top:2px">Montage automatique</h3>
+      <div class="tg"><span>Durée du film</span><select id="amDur"><option value="15">15 s (Reel court)</option><option value="30" selected>30 s</option><option value="60">1 min</option><option value="0">Garder ~1/3 des rushs</option></select></div>
+      <div class="tg"><span>Rythme</span><select id="amStyle"><option value="calm">Cinématique (plans longs, fondus)</option><option value="dyn">Dynamique (coupes rapides, rampes de vitesse)</option></select></div>
+      <div class="tg"><span>Correction auto + look ciné</span><input type="checkbox" id="amGrade" checked></div>
+      <button class="btn main" id="bAutoMont" style="width:100%;margin:6px 0 4px">Créer le montage auto</button>
+      <div class="empty" id="amInfo" style="padding:4px 0">Choisis tes rushs avec « + Clips » (et une musique si tu veux) : l'appli repère les meilleurs passages (netteté, exposition, mouvement fluide), les cale sur le rythme et étalonne.</div>
+    </div>
+    <div id="clips"><div class="empty">Ajoute tes vidéos de drone avec « + Clips ». Elles seront montées dans l'ordre.</div></div>
+    <div class="tg"><span id="musicInfo">Aucune musique</span><label class="lnk">Choisir<input id="fMusic" type="file" accept="audio/*" style="display:none"></label></div>
+    <div class="tg"><span id="bpmInfo">Calage sur le rythme</span><button class="lnk" id="bBeat">Caler les coupes</button></div>
+    <div class="tg"><span>Transition entre clips</span><select id="sTrans"><option value="cut">Coupe franche</option><option value="cross">Fondu enchaîné</option><option value="black">Fondu au noir</option><option value="white">Flash blanc</option></select></div>
+    <h3>Titres</h3>
+    <input type="text" id="tTitle" class="sel" style="width:100%;margin-bottom:6px;font-size:16px" placeholder="Titre d'ouverture (ex. Lac de Bled)">
+    <input type="text" id="tSub" class="sel" style="width:100%;margin-bottom:6px;font-size:16px" placeholder="Sous-titre (ex. Slovénie · été 2026)">
+    <input type="text" id="tEnd" class="sel" style="width:100%;margin-bottom:6px;font-size:16px" placeholder="Générique de fin (ex. Filmé au DJI Lito X1)">
+    <div class="tg"><span>Fondus début et fin</span><input type="checkbox" id="cFade" checked></div>
+    <div class="tg"><span>Pellicule animée (respiration, gate weave)</span><input type="checkbox" id="cBreath"></div>
+    <div class="tg"><span>Résolution d'export</span><select id="sRes"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="2160">4K</option></select></div>
+    <div class="tg"><span>Durée totale</span><span id="dur">0:00.0</span></div>
+  </div>
+
+  <div class="pane" id="pLight"><h3 style="margin-top:2px">Profil de rendu</h3><div class="chips" id="profChips"></div><div id="slLight" style="margin-top:8px"></div></div>
+  <div class="pane" id="pColor">
+    <div id="slColor"></div>
+    <h3>Mélangeur de couleurs</h3>
+    <div class="chips" id="hslChips"></div>
+    <div id="slHsl"></div>
+    <h3>Tons chair</h3>
+    <div id="slSkin"></div>
+    <div class="tg"><span>Protéger les tons chair des looks</span><input type="checkbox" id="cSkin" checked></div>
+  </div>
+  <div class="pane" id="pGrade">
+    <div class="wheels" id="wheels"></div>
+    <div id="slGrade" style="margin-top:8px"></div>
+  </div>
+  <div class="pane" id="pCurve">
+    <div class="chips" id="curveCh"></div>
+    <canvas id="curve" width="600" height="600"></canvas>
+    <div class="empty">Touche la courbe pour ajouter un point, fais-le glisser. Double-tape un point pour le retirer.</div>
+    <button class="lnk" id="bCurveReset">Réinitialiser la courbe</button>
+  </div>
+  <div class="pane" id="pFx">
+    <div id="slFx"></div>
+    <h3>Pellicule</h3>
+    <div id="slFilm"></div>
+    <div class="tg"><span>Taille du grain</span><select id="sGrainSize"><option value="0.6">65 mm (très fin)</option><option value="1" selected>35 mm</option><option value="1.8">16 mm</option><option value="3">8 mm (gros)</option></select></div>
+  </div>
+  <div class="pane" id="pDetail"><div id="slDetail"></div></div>
+  <div class="pane" id="pGeo">
+    <div class="empty">Fais glisser l'image pour placer le cadre, tire les coins ou les bords pour le redimensionner. Le recadrage s'applique quand tu quittes cet onglet.</div>
+    <h3>Format</h3>
+    <div class="chips" id="aspChips"></div>
+    <div id="slGeo"></div>
+    <div class="row3"><button class="btn" id="bOrient">Paysage ⇄</button><button class="btn" id="bLevel">Horizon auto</button></div>
+    <div class="row3" style="margin-top:6px"><button class="btn" id="bRot90">Pivoter 90°</button><button class="btn" id="bCropReset">Réinitialiser</button></div>
+    <input type="checkbox" id="cBox" hidden>
+  </div>
+  <div class="pane po" id="pBeauty">
+    <h3 style="margin-top:2px">Filtres</h3>
+    <div id="fltChips"></div>
+    <div class="row" id="fltRow" style="display:none"><label>Intensité</label><input type="range" id="s_flt" min="0" max="1" step="0.02" value="1"><output id="o_flt">100</output></div>
+    <h3>Visage</h3>
+    <div class="empty" id="faceInfo" style="padding:2px 0 6px">Ouvre une photo avec un visage : il est repéré automatiquement.</div>
+    <div id="slBeauty"></div>
+    <button class="lnk" id="bBeautyReset" style="margin-top:6px">Remettre la beauté à zéro</button>
+  </div>
+  <div class="pane" id="pSky">
+    <div class="chips" id="maskChips"></div>
+    <div id="maskInfo" class="empty"></div>
+    <button class="btn main" id="bDetect" style="width:100%;margin-bottom:6px">Détecter</button>
+    <div class="row3" id="tapRow" style="margin-bottom:6px"><button class="btn" id="bTapAdd">Toucher pour ajouter</button><button class="btn" id="bTapDel">Toucher pour retirer</button></div>
+    <div class="row3" id="brushRow" style="margin-bottom:4px"><button class="btn" id="bBrush">Pinceau</button><button class="btn" id="bErase">Gomme</button></div>
+    <div class="row" id="brushSize"><label>Taille pinceau</label><input type="range" id="s_bsize" min="8" max="120" step="2" value="42"><output id="o_bsize">42</output></div>
+    <div id="slMask"></div>
+    <div id="slSky"></div>
+    <div class="tg"><span>Afficher la zone du masque</span><input type="checkbox" id="cShowMask"></div>
+    <div class="row3" style="margin-top:8px"><button class="btn" id="bMaskReset">Remettre ce masque à zéro</button><button class="btn" id="bMaskClear">Retirer tous les masques</button></div>
+  </div>
+</div>
+
+<section id="lib">
+  <div class="libbar">
+    <div class="chips" id="libKind"><button data-k="i" class="on">Photos</button><button data-k="v">Vidéos</button></div>
+    <div class="chips" id="libFilt"><button data-f="all" class="on">Tout</button><button data-f="fav">♥ Favoris</button><button data-f="r3">★ 3+</button><button data-f="raw">RAW</button><button data-f="ed">Retouchées</button><button data-f="rej">Rejetées</button></div>
+    <div id="libAlb"></div>
+  </div>
+  <div id="libSelBar"><span id="libSelN">0 sélectionnée</span><button class="btn main pk" id="libAddClips">Ajouter au montage</button><label class="btn pk">Autres fichiers<input id="fVideo" type="file" accept="video/*" multiple style="display:none"></label><button class="btn npk" id="libExpOwn">Exporter avec leurs retouches</button><button class="btn npk" id="libExpCur">Appliquer mes réglages actuels</button><button class="btn" id="libSelX">Annuler</button></div>
+  <div id="libGrid"></div>
+  <div id="libMore" class="empty"></div>
+</section>
+<div id="rate"><button data-r="fav">♡</button><button data-r="1">★</button><button data-r="2">★</button><button data-r="3">★</button><button data-r="4">★</button><button data-r="5">★</button><button data-r="rej">✕</button></div>
+<video id="vid" playsinline muted preload="auto"></video><video id="vid2" playsinline muted preload="auto" style="position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0"></video>
+<div id="prog"><strong id="progT">Export…</strong><div class="pb"><i id="progB"></i></div><span id="progS" class="empty"></span></div>
+<div id="sheet"><div class="sh">
+  <strong>Format d'export</strong>
+  <button data-f="jpg"><b>JPEG qualité maximale</b><small>Le plus léger, pour partager</small></button>
+  <button data-f="png"><b>PNG sans perte</b><small>8 bits, aucune compression destructive</small></button>
+  <button data-f="tiff"><b>TIFF 16 bits</b><small>Toute la profondeur du RAW, pour retravailler ailleurs</small></button>
+</div></div>
+<div id="toast"></div>
+<div id="shareSheet"><div class="ss"><b>Export prêt ✓</b><span id="shareName"></span>
+  <button class="btn main" id="shareGo" style="min-height:50px">Enregistrer dans Photos / partager</button>
+  <button class="btn" id="shareDl">Enregistrer dans Fichiers</button><button class="lnk" id="shareX">Fermer</button></div></div>
+<script src="app.js"></script>
+</body>
+</html>
