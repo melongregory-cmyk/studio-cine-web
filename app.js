@@ -1404,6 +1404,10 @@ $('bLang').onclick=()=>{try{localStorage.setItem('sc_lang',window.SC_LANG==='th'
 /* version web (iPhone, navigateur) : pas de bibliothèque native, appli installable */
 if(!NAT){$('tLib').style.display='none';{const sp=$('hint').querySelector('span');if(sp)sp.textContent='Touche « Ouvrir » pour choisir une photo';}$('fPhoto').setAttribute('accept','image/*');clickTab('pBeauty');
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  // mise à jour automatique : à chaque retour dans l'appli, on vérifie si une nouvelle version est en ligne
+  let ver=null;const chk=async()=>{try{const r=await fetch('version.json?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
+      if(ver===null){ver=v;return}if(v!==ver){toast(window.SC_LANG==='th'?'กำลังอัปเดต…':'Mise à jour…');setTimeout(()=>location.reload(),600)}}catch(e){}};
+  chk();document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});setInterval(chk,10*60*1000);
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
   let seen=false;try{seen=localStorage.getItem('sc_inst')==='1'}catch(e){}
   if(ios&&!standalone&&!seen){const d=document.createElement('div');d.id='instHint';d.innerHTML='<b>Installer Studio Ciné</b><span>Touche <u>Partager</u> ⬆︎ en bas de Safari, puis <u>Sur l\'écran d\'accueil</u>.</span><button>OK</button>';

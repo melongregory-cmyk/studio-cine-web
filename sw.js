@@ -1,5 +1,5 @@
 // Studio Ciné : met en cache l'appli après la première visite (fonctionne ensuite hors connexion).
-const C='studio-cine-202612021905';
+const C='studio-cine-202612021908';
 self.addEventListener('install',e=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
