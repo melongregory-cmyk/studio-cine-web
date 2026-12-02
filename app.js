@@ -1008,7 +1008,7 @@ function cpuFilter(src,v,S){const c=document.createElement('canvas');c.width=c.h
     if(gr){const n=(Math.random()-.5)*gr*.12;r+=n;g+=n;b+=n}
     d[k]=clamp(r,0,1)*255;d[k+1]=clamp(g,0,1)*255;d[k+2]=clamp(b,0,1)*255}
   x.putImageData(id,0,0);return c.toDataURL('image/jpeg',.75)}
-const sampleImg=new Image();sampleImg.onload=()=>{if(!photo)fltThumbs()};sampleImg.src='sample.jpg';
+const sampleImg=new Image();sampleImg.onload=()=>{if(!photo)fltThumbs()};sampleImg.src=window.SC_LANG==='th'?'sample_th.svg':'sample.jpg';
 let fltThumbT=0;function fltThumbs(){clearTimeout(fltThumbT);fltThumbT=setTimeout(()=>{
   const S=112,img=photo?(photo.linear?photo.preview:photo.canvas):(sampleImg.complete&&sampleImg.naturalWidth?sampleImg:sampleScene(S));if(!img)return;
   for(const b of document.querySelectorAll('.flt')){const f=FLT.find(x=>x[0]===b.dataset.f),v={};if(f)for(const[k,val] of Object.entries(f[2]))v[k]=val*1.15;
